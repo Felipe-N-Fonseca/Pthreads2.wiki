@@ -96,3 +96,4 @@ int main() {
 # Print do resultado:  
 
 
+![image](https://github.com/Felipe-N-Fonseca/Pthreads2/assets/89709011/dcdc1575-dfdf-4230-9b50-1c200c7c01a4)
