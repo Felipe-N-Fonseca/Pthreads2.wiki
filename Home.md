@@ -12,82 +12,69 @@ Giovanni Alves Lavia - 10409448
 #include <stdlib.h>
 #include <pthread.h>
 
-int m, n; // Supondo que m e n sejam variáveis globais.
-double **A; // Matriz A[m][n].
-double *x, *y; // Vetores x[n] e y[m].
+long long thread_count;
+long long n;
+double sum = 0.0;
+pthread_mutex_t mutex;
+pthread_barrier_t barrier;
 
-int thread_count; // Número de threads.
-
-void *Pth_mat_vect(void *rank) {
+void* Thread_sum(void* rank) {
     long my_rank = (long) rank;
-    int i, j;
-    int local_m = m / thread_count;
-    int my_first_row = my_rank * local_m;
-    int my_last_row = (my_rank + 1) * local_m - 1;
+    long long i;
+    long long my_n = n / thread_count;
+    long long my_first_i = my_n * my_rank;
+    long long my_last_i = my_first_i + my_n;
+    double my_sum = 0.0;
+    double factor;
 
-    for (i = my_first_row; i <= my_last_row; i++) {
-        y[i] = 0.0;
-        for (j = 0; j < n; j++) {
-            y[i] += A[i][j] * x[j];
-        }
+    if (my_first_i % 2 == 0) {
+        factor = 1.0;
+    } else {
+        factor = -1.0;
     }
 
-    pthread_exit(NULL);
+    for (i = my_first_i; i < my_last_i; i++, factor = -factor) {
+        my_sum += factor / (2 * i + 1);
+    }
+
+    pthread_mutex_lock(&mutex);
+    sum += my_sum;
+    pthread_mutex_unlock(&mutex);
+
+    pthread_barrier_wait(&barrier);
+
+    return NULL;
 }
 
-int main() {
-    // Inicialização de m, n e thread_count.
-    m = 4; // Exemplo: número de linhas da matriz A e elementos do vetor y
-    n = 3; // Exemplo: número de colunas da matriz A e elementos do vetor x
-    thread_count = 2; // Exemplo: número de threads
+int main(int argc, char* argv[]) {
+    long       thread;
+    pthread_t* thread_handles;
 
-    // Alocação de memória para A, x e y.
-    A = (double **) malloc(m * sizeof(double *));
-    for (int i = 0; i < m; i++) {
-        A[i] = (double *) malloc(n * sizeof(double));
+    if (argc != 3) {
+        fprintf(stderr, "Usage: %s <numero de threads> <n>\n", argv[0]);
+        exit(1);
     }
+  
+    thread_count = strtol(argv[1], NULL, 10);
+    n = strtol(argv[2], NULL, 10);
+    thread_handles = malloc(thread_count * sizeof(pthread_t));
+    pthread_mutex_init(&mutex, NULL);
+    pthread_barrier_init(&barrier, NULL, thread_count);
 
-    x = (double *) malloc(n * sizeof(double));
-    y = (double *) malloc(m * sizeof(double));
-
-    // Inicialização de A e x (exemplo).
-    for (int i = 0; i < m; i++) {
-        for (int j = 0; j < n; j++) {
-            A[i][j] = i + j; // Exemplo: valores aleatórios para A
-        }
-    }
-
-    for (int i = 0; i < n; i++) {
-        x[i] = i; // Exemplo: valores aleatórios para x
-    }
-
-    pthread_t *thread_handles;
-    thread_handles = (pthread_t *) malloc(thread_count * sizeof(pthread_t));
-
-    long thread;
     for (thread = 0; thread < thread_count; thread++) {
-        pthread_create(&thread_handles[thread], NULL, Pth_mat_vect, (void *) thread);
+        pthread_create(&thread_handles[thread], NULL, Thread_sum, (void*) thread);
     }
-
+    
     for (thread = 0; thread < thread_count; thread++) {
         pthread_join(thread_handles[thread], NULL);
     }
 
-    // Exibindo o resultado da matriz-vetor.
-    printf("Resultado do produto matriz-vetor:\n");
-    for (int i = 0; i < m; i++) {
-        printf("%f ", y[i]);
-    }
-    printf("\n");
-
-    // Liberação de memória alocada.
-    for (int i = 0; i < m; i++) {
-        free(A[i]);
-    }
-    free(A);
-    free(x);
-    free(y);
+    pthread_mutex_destroy(&mutex);
+    pthread_barrier_destroy(&barrier);
     free(thread_handles);
+
+    printf("Quantidade de threads: %lld\n", thread_count);
+    printf("Valor de pi calculado: %.15f\n", 4 * sum);
 
     return 0;
 }
